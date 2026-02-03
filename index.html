@@ -19,11 +19,15 @@
             --bg-card: #141414;
             --bg-elevated: #1a1a1a;
             --bg-hover: #222222;
-            --primary: #a78bfa;
-            --primary-dark: #8b5cf6;
-            --secondary: #f472b6;
-            --success: #34d399;
-            --error: #f87171;
+            --google-blue: #4285F4;
+            --google-red: #EA4335;
+            --google-yellow: #FBBC05;
+            --google-green: #34A853;
+            --primary: #4285F4;
+            --primary-dark: #3367D6;
+            --secondary: #EA4335;
+            --success: #34A853;
+            --error: #EA4335;
             --text: #fafafa;
             --text-secondary: #a1a1aa;
             --text-muted: #71717a;
@@ -103,7 +107,7 @@
         .logo-text h1 {
             font-size: 1.35rem;
             font-weight: 700;
-            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            background: linear-gradient(135deg, var(--google-blue), var(--google-red), var(--google-yellow), var(--google-green));
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
             background-clip: text;
@@ -698,7 +702,7 @@
             <div class="sidebar-resize-handle" id="resizeHandle"></div>
             <div class="sidebar-header">
                 <div class="logo">
-                    <img src="gdg.png" alt="GDG">
+                    <img src="/gdg.png" alt="GDG">
                     <div class="logo-text">
                         <h1>RAG System</h1>
                         <p>Intelligent Document Q&A</p>
@@ -819,6 +823,21 @@
 
     <script>
         const API_URL = 'http://localhost:8000';
+        
+        // Google colors for random selection
+        const googleColors = ['#4285F4', '#EA4335', '#FBBC05', '#34A853'];
+        
+        function getRandomGoogleColor() {
+            return googleColors[Math.floor(Math.random() * googleColors.length)];
+        }
+        
+        function setRandomPrimaryColor() {
+            const color = getRandomGoogleColor();
+            document.documentElement.style.setProperty('--primary', color);
+        }
+        
+        // Change primary color randomly on page load and interactions
+        setRandomPrimaryColor();
         
         let selectedFile = null;
         let selectedRetriever = 'similarity';
@@ -1074,9 +1093,10 @@
         function addUserMessage(content) {
             const msg = document.createElement('div');
             msg.className = 'message';
+            const userColor = getRandomGoogleColor();
             msg.innerHTML = `
                 <div class="message-user">
-                    <div class="label">You</div>
+                    <div class="label" style="color: ${userColor}">You</div>
                     <div class="content">${escapeHtml(content)}</div>
                 </div>
             `;
@@ -1085,9 +1105,11 @@
             // Create pending assistant message
             currentMessageRow = document.createElement('div');
             currentMessageRow.className = 'message';
+            const assistantColor = getRandomGoogleColor();
+            currentMessageRow.dataset.assistantColor = assistantColor;
             currentMessageRow.innerHTML = `
                 <div class="message-assistant message-pending">
-                    <div class="label">Assistant</div>
+                    <div class="label" style="color: ${assistantColor}">Assistant</div>
                     <div class="content">Thinking...</div>
                 </div>
             `;
@@ -1098,13 +1120,14 @@
         function addAssistantMessage(content, sources = null) {
             if (!currentMessageRow) return;
             
+            const assistantColor = currentMessageRow.dataset.assistantColor || getRandomGoogleColor();
             let sourcesHtml = '';
             if (sources && sources.length > 0) {
                 sourcesHtml = `
                     <div class="sources-section">
-                        <div class="sources-title">Sources</div>
+                        <div class="sources-title" style="color: ${getRandomGoogleColor()}">Sources</div>
                         ${sources.map(s => `
-                            <div class="source-item">
+                            <div class="source-item" style="border-left-color: ${getRandomGoogleColor()}">
                                 <strong>Source ${s.index}</strong>
                                 <p>${escapeHtml(s.content)}</p>
                             </div>
@@ -1116,7 +1139,7 @@
             const assistantDiv = currentMessageRow.querySelector('.message-assistant');
             assistantDiv.classList.remove('message-pending');
             assistantDiv.innerHTML = `
-                <div class="label">Assistant</div>
+                <div class="label" style="color: ${assistantColor}">Assistant</div>
                 <div class="content">${escapeHtml(content)}</div>
                 ${sourcesHtml}
             `;

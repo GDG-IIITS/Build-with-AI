@@ -1,6 +1,7 @@
 from fastapi import FastAPI, File, UploadFile, HTTPException, Form
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, HTMLResponse, FileResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from typing import Optional, List, Dict
 import os
@@ -150,6 +151,14 @@ async def root():
         with open(html_path, "r", encoding="utf-8") as f:
             return f.read()
     return "<h1>RAG System API is running</h1><p>index.html not found</p>"
+
+@app.get("/gdg.png")
+async def serve_logo():
+    """Serve the GDG logo"""
+    logo_path = Path(__file__).parent / "gdg.png"
+    if logo_path.exists():
+        return FileResponse(logo_path, media_type="image/png")
+    raise HTTPException(status_code=404, detail="Logo not found")
 
 @app.post("/upload")
 async def upload_document(
