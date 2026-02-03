@@ -158,7 +158,7 @@ async def upload_document(
     chunk_overlap: int = Form(200)
 ):
     """Upload and process document"""
-    global vectorstore, documents
+    global vectorstore, documents, conversation_sessions
     
     try:
         # Validate file type
@@ -177,8 +177,12 @@ async def upload_document(
         # Chunk documents
         chunks = chunk_documents(documents, chunk_size, chunk_overlap)
         
-        # Create vectorstore
+        # Clear old vectorstore and create new one
+        vectorstore = None
         vectorstore = FAISS.from_documents(chunks, embeddings)
+        
+        # Clear all conversation sessions (old context is no longer valid)
+        conversation_sessions = {}
         
         # Clean up temporary file
         os.unlink(tmp_file_path)
