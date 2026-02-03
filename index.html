@@ -1,0 +1,1064 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RAG System - Intelligent Document Q&A</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg: #1a1a1a;
+            --bg-card: #242424;
+            --bg-elevated: #2a2a2a;
+            --primary: #a78bfa;
+            --primary-dark: #8b5cf6;
+            --primary-light: #c4b5fd;
+            --secondary: #f472b6;
+            --accent: #38bdf8;
+            --success: #34d399;
+            --warning: #fbbf24;
+            --error: #f87171;
+            --text: #f5f5f5;
+            --text-secondary: #a3a3a3;
+            --text-muted: #737373;
+            --border: #333333;
+            --border-light: #404040;
+            --radius: 12px;
+            --radius-sm: 8px;
+            --radius-lg: 16px;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+            background: var(--bg);
+            min-height: 100vh;
+            padding: 24px;
+            line-height: 1.6;
+            color: var(--text);
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+            text-rendering: optimizeLegibility;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: var(--bg-card);
+            border-radius: var(--radius-lg);
+            border: 1px solid var(--border);
+            overflow: hidden;
+            animation: slideUp 0.5s ease-out;
+        }
+
+        @keyframes slideUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .header {
+            background: linear-gradient(135deg, rgba(167, 139, 250, 0.15) 0%, rgba(244, 114, 182, 0.15) 100%);
+            border-bottom: 1px solid var(--border);
+            padding: 40px;
+            text-align: center;
+            position: relative;
+        }
+
+        .header-logo {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            height: 40px;
+            width: auto;
+            opacity: 0.9;
+        }
+
+        .header h1 {
+            font-size: 2rem;
+            font-weight: 700;
+            margin-bottom: 8px;
+            letter-spacing: -0.02em;
+            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .header p {
+            font-size: 0.95rem;
+            color: var(--text-secondary);
+            font-weight: 400;
+        }
+
+        .content {
+            padding: 40px;
+        }
+
+        .section {
+            margin-bottom: 40px;
+        }
+
+        .section-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: var(--text);
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .section-title::after {
+            content: '';
+            flex: 1;
+            height: 1px;
+            background: var(--border);
+        }
+
+        .upload-area {
+            border: 1px dashed var(--border-light);
+            border-radius: var(--radius);
+            padding: 40px;
+            text-align: center;
+            background: var(--bg-elevated);
+            transition: all 0.2s ease;
+            cursor: pointer;
+        }
+
+        .upload-area:hover {
+            border-color: var(--primary);
+            background: rgba(167, 139, 250, 0.05);
+        }
+
+        .upload-area.drag-over {
+            border-color: var(--primary);
+            background: rgba(167, 139, 250, 0.08);
+        }
+
+        .upload-icon {
+            font-size: 2rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 60px;
+            height: 60px;
+            margin: 0 auto 16px;
+            border: 1px dashed var(--border-light);
+            border-radius: 50%;
+            color: var(--text-muted);
+            font-weight: 300;
+            transition: all 0.2s;
+        }
+
+        .upload-area:hover .upload-icon {
+            border-color: var(--primary);
+            color: var(--primary);
+        }
+
+        .upload-area h3 {
+            font-size: 1rem;
+            font-weight: 500;
+            color: var(--text);
+            margin-bottom: 6px;
+        }
+
+        .upload-area p {
+            color: var(--text-muted);
+            font-size: 0.85rem;
+        }
+
+        .file-input {
+            display: none;
+        }
+
+        .controls {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 16px;
+            margin-top: 20px;
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+        }
+
+        label {
+            font-weight: 500;
+            color: var(--text-secondary);
+            margin-bottom: 8px;
+            font-size: 0.85rem;
+        }
+
+        input[type="number"],
+        input[type="range"],
+        select {
+            padding: 12px 14px;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            font-size: 0.95rem;
+            font-family: inherit;
+            transition: all 0.2s;
+            background: var(--bg-elevated);
+            color: var(--text);
+        }
+
+        input[type="number"]:focus,
+        select:focus {
+            outline: none;
+            border-color: var(--primary);
+        }
+
+        .range-value {
+            color: var(--primary);
+            font-weight: 600;
+            margin-top: 8px;
+            font-size: 0.95rem;
+        }
+
+        button {
+            background: var(--primary);
+            color: #1a1a1a;
+            border: none;
+            padding: 12px 24px;
+            border-radius: var(--radius-sm);
+            font-size: 0.9rem;
+            font-weight: 600;
+            font-family: inherit;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            margin-top: 16px;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        button:hover:not(:disabled) {
+            opacity: 0.9;
+        }
+
+        button:active:not(:disabled) {
+            opacity: 0.8;
+        }
+
+        button:disabled {
+            background: var(--border);
+            color: var(--text-muted);
+            cursor: not-allowed;
+        }
+
+        .query-area {
+            margin-top: 24px;
+        }
+
+        textarea {
+            width: 100%;
+            padding: 14px 16px;
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            font-size: 0.95rem;
+            font-family: inherit;
+            resize: vertical;
+            min-height: 100px;
+            transition: all 0.2s;
+            background: var(--bg-elevated);
+            color: var(--text);
+        }
+
+        textarea:focus {
+            outline: none;
+            border-color: var(--primary);
+        }
+
+        textarea::placeholder {
+            color: var(--text-muted);
+        }
+
+        .retriever-options {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            margin: 16px 0;
+        }
+
+        .retriever-card {
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 16px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            text-align: center;
+            background: var(--bg-elevated);
+        }
+
+        .retriever-card:hover {
+            border-color: var(--primary);
+        }
+
+        .retriever-card.selected {
+            border-color: var(--primary);
+            background: rgba(167, 139, 250, 0.1);
+        }
+
+        .retriever-card h3 {
+            font-size: 0.9rem;
+            font-weight: 600;
+            margin-bottom: 4px;
+            color: var(--text);
+        }
+
+        .retriever-card p {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            line-height: 1.4;
+        }
+
+        .response-area {
+            margin-top: 24px;
+            padding: 24px;
+            background: var(--bg-elevated);
+            border-radius: var(--radius);
+            border: 1px solid var(--border);
+            animation: fadeIn 0.4s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .response-area h3 {
+            color: var(--text);
+            margin-bottom: 12px;
+            font-size: 0.95rem;
+            font-weight: 600;
+        }
+
+        .answer {
+            line-height: 1.7;
+            color: var(--text-secondary);
+            margin-bottom: 20px;
+            font-size: 0.95rem;
+            padding: 16px;
+            background: var(--bg-card);
+            border-radius: var(--radius-sm);
+            border-left: 3px solid var(--primary);
+        }
+
+        .sources {
+            margin-top: 20px;
+        }
+
+        .source-item {
+            background: var(--bg-card);
+            padding: 14px;
+            border-radius: var(--radius-sm);
+            margin-bottom: 10px;
+            border: 1px solid var(--border);
+        }
+
+        .source-item strong {
+            color: var(--primary);
+            font-size: 0.8rem;
+            display: block;
+            margin-bottom: 6px;
+        }
+
+        .source-item p {
+            color: var(--text-secondary);
+            font-size: 0.85rem;
+            line-height: 1.5;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 40px;
+        }
+
+        .loading.active {
+            display: block;
+        }
+
+        .spinner {
+            width: 32px;
+            height: 32px;
+            border: 3px solid var(--border);
+            border-top-color: var(--primary);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            margin: 0 auto 12px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .loading p {
+            color: var(--text-muted);
+            font-size: 0.85rem;
+        }
+
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 14px;
+            border-radius: var(--radius-sm);
+            font-size: 0.8rem;
+            font-weight: 500;
+            margin-top: 12px;
+        }
+
+        .status-badge.success {
+            background: rgba(52, 211, 153, 0.1);
+            color: var(--success);
+            border: 1px solid rgba(52, 211, 153, 0.2);
+        }
+
+        .status-badge.error {
+            background: rgba(248, 113, 113, 0.1);
+            color: var(--error);
+            border: 1px solid rgba(248, 113, 113, 0.2);
+        }
+
+        .advanced-params {
+            display: none;
+            margin-top: 16px;
+            padding: 20px;
+            background: var(--bg-elevated);
+            border-radius: var(--radius);
+            border: 1px solid var(--border);
+        }
+
+        .advanced-params.show {
+            display: block;
+        }
+
+        .toggle-advanced {
+            background: transparent;
+            color: var(--text-secondary);
+            border: 1px solid var(--border);
+            padding: 10px 16px;
+            font-size: 0.8rem;
+        }
+
+        .toggle-advanced:hover:not(:disabled) {
+            border-color: var(--primary);
+            color: var(--primary);
+        }
+
+        .memory-controls {
+            margin-top: 20px;
+            padding: 20px;
+            background: var(--bg-elevated);
+            border-radius: var(--radius);
+            border: 1px solid var(--border);
+        }
+
+        .memory-toggle {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 44px;
+            height: 24px;
+            flex-shrink: 0;
+        }
+
+        .switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            inset: 0;
+            background: var(--border);
+            transition: 0.2s;
+            border-radius: 24px;
+        }
+
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 18px;
+            width: 18px;
+            left: 3px;
+            bottom: 3px;
+            background: var(--text-muted);
+            transition: 0.2s;
+            border-radius: 50%;
+        }
+
+        input:checked + .slider {
+            background: var(--primary);
+        }
+
+        input:checked + .slider:before {
+            transform: translateX(20px);
+            background: var(--bg);
+        }
+
+        .conversation-history {
+            max-height: 300px;
+            overflow-y: auto;
+            background: var(--bg-card);
+            border-radius: var(--radius-sm);
+            padding: 12px;
+            margin-top: 12px;
+            border: 1px solid var(--border);
+        }
+
+        .history-message {
+            margin-bottom: 12px;
+            padding: 12px;
+            border-radius: var(--radius-sm);
+        }
+
+        .history-message.user {
+            background: rgba(167, 139, 250, 0.1);
+            border-left: 2px solid var(--primary);
+        }
+
+        .history-message.assistant {
+            background: rgba(244, 114, 182, 0.1);
+            border-left: 2px solid var(--secondary);
+        }
+
+        .history-message strong {
+            display: block;
+            margin-bottom: 6px;
+            color: var(--text);
+            font-size: 0.8rem;
+        }
+
+        .history-message div {
+            color: var(--text-secondary);
+            font-size: 0.85rem;
+        }
+
+        .session-info {
+            background: var(--bg-card);
+            padding: 12px 16px;
+            border-radius: var(--radius-sm);
+            margin-top: 12px;
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            border: 1px solid var(--border);
+        }
+
+        .session-id {
+            font-family: 'SF Mono', Monaco, monospace;
+            background: var(--bg);
+            padding: 3px 8px;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+        }
+
+        .clear-history-btn {
+            background: var(--error);
+            padding: 8px 12px;
+            font-size: 0.75rem;
+            margin: 0;
+        }
+
+        .new-session-btn {
+            background: var(--success);
+            padding: 8px 12px;
+            font-size: 0.75rem;
+            margin: 0;
+        }
+
+        /* Scrollbar styling */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: var(--bg);
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: var(--border);
+            border-radius: 3px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--border-light);
+        }
+
+        /* Mobile responsive */
+        @media (max-width: 768px) {
+            body {
+                padding: 12px;
+            }
+
+            .header {
+                padding: 24px 20px;
+            }
+
+            .header h1 {
+                font-size: 1.5rem;
+            }
+
+            .content {
+                padding: 20px;
+            }
+
+            .retriever-options {
+                grid-template-columns: 1fr;
+            }
+
+            .upload-area {
+                padding: 32px 24px;
+            }
+
+            .session-info {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <img src="gdg.png" alt="GDG" class="header-logo">
+            <h1>RAG System</h1>
+            <p>Intelligent Document Q&A with Multiple Retrieval Strategies</p>
+        </div>
+
+        <div class="content">
+            <!-- Upload Section -->
+            <div class="section">
+                <h2 class="section-title">Upload Document</h2>
+                <div class="upload-area" id="uploadArea">
+                    <span class="upload-icon">+</span>
+                    <h3>Drag & Drop or Click to Upload</h3>
+                    <p>Supported formats: PDF, TXT</p>
+                    <input type="file" id="fileInput" class="file-input" accept=".pdf,.txt">
+                </div>
+                
+                <div class="controls">
+                    <div class="control-group">
+                        <label for="chunkSize">Chunk Size</label>
+                        <input type="number" id="chunkSize" value="1000" min="100" max="5000" step="100">
+                    </div>
+                    <div class="control-group">
+                        <label for="chunkOverlap">Chunk Overlap</label>
+                        <input type="number" id="chunkOverlap" value="200" min="0" max="1000" step="50">
+                    </div>
+                </div>
+                
+                <button id="uploadBtn" disabled>Upload & Process</button>
+                <div id="uploadStatus"></div>
+            </div>
+
+            <!-- Query Section -->
+            <div class="section">
+                <h2 class="section-title">Query Documents</h2>
+                
+                <label>Select Retrieval Strategy</label>
+                <div class="retriever-options">
+                    <div class="retriever-card selected" data-type="similarity">
+                        <h3>Similarity Search</h3>
+                        <p>Find most similar documents based on vector similarity</p>
+                    </div>
+                    <div class="retriever-card" data-type="mmr">
+                        <h3>MMR</h3>
+                        <p>Maximal Marginal Relevance - balances relevance & diversity</p>
+                    </div>
+                    <div class="retriever-card" data-type="mqr">
+                        <h3>MQR</h3>
+                        <p>Multi-Query Retrieval - retrieves diverse results</p>
+                    </div>
+                </div>
+
+                <button class="toggle-advanced" id="toggleAdvanced">Advanced Parameters</button>
+                
+                <div class="memory-controls">
+                    <div class="memory-toggle">
+                        <label class="switch">
+                            <input type="checkbox" id="useMemory" checked>
+                            <span class="slider"></span>
+                        </label>
+                        <div>
+                            <strong style="color: var(--text);">Conversation Memory</strong>
+                            <p style="color: var(--text-muted); font-size: 0.8rem; margin-top: 2px;">Remember previous questions and answers</p>
+                        </div>
+                    </div>
+                    
+                    <div id="sessionInfo" class="session-info" style="display: none;">
+                        <span>Session: <span class="session-id" id="currentSessionId">None</span></span>
+                        <button class="clear-history-btn" id="clearHistoryBtn">Clear</button>
+                        <button class="new-session-btn" id="newSessionBtn">New Chat</button>
+                    </div>
+                    
+                    <div id="conversationHistory" style="display: none;">
+                        <h4 style="margin-top: 16px; margin-bottom: 10px; color: var(--text-secondary); font-size: 0.85rem;">Conversation History</h4>
+                        <div class="conversation-history" id="historyContainer"></div>
+                    </div>
+                </div>
+                
+                <div class="advanced-params" id="advancedParams">
+                    <div class="controls">
+                        <div class="control-group">
+                            <label for="topK">Top K Results</label>
+                            <input type="number" id="topK" value="4" min="1" max="10">
+                        </div>
+                        <div class="control-group">
+                            <label for="fetchK">Fetch K (MMR only)</label>
+                            <input type="number" id="fetchK" value="20" min="5" max="50">
+                        </div>
+                        <div class="control-group">
+                            <label for="lambdaMult">Lambda (MMR only)</label>
+                            <input type="range" id="lambdaMult" value="0.5" min="0" max="1" step="0.1">
+                            <span class="range-value" id="lambdaValue">0.5</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="query-area">
+                    <label for="queryInput">Your Question</label>
+                    <textarea id="queryInput" placeholder="Ask anything about your document..."></textarea>
+                    <button id="queryBtn" disabled>Ask Question</button>
+                </div>
+
+                <div class="loading" id="loading">
+                    <div class="spinner"></div>
+                    <p>Processing your query...</p>
+                </div>
+
+                <div id="responseArea"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = 'http://localhost:8000';
+        
+        let selectedFile = null;
+        let selectedRetriever = 'similarity';
+        let documentsLoaded = false;
+        let currentSessionId = null;
+
+        // Elements
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+        const uploadBtn = document.getElementById('uploadBtn');
+        const uploadStatus = document.getElementById('uploadStatus');
+        const chunkSize = document.getElementById('chunkSize');
+        const chunkOverlap = document.getElementById('chunkOverlap');
+        const queryBtn = document.getElementById('queryBtn');
+        const queryInput = document.getElementById('queryInput');
+        const loading = document.getElementById('loading');
+        const responseArea = document.getElementById('responseArea');
+        const retrieverCards = document.querySelectorAll('.retriever-card');
+        const toggleAdvanced = document.getElementById('toggleAdvanced');
+        const advancedParams = document.getElementById('advancedParams');
+        const lambdaMult = document.getElementById('lambdaMult');
+        const lambdaValue = document.getElementById('lambdaValue');
+        const useMemory = document.getElementById('useMemory');
+        const sessionInfo = document.getElementById('sessionInfo');
+        const currentSessionIdSpan = document.getElementById('currentSessionId');
+        const clearHistoryBtn = document.getElementById('clearHistoryBtn');
+        const newSessionBtn = document.getElementById('newSessionBtn');
+        const conversationHistory = document.getElementById('conversationHistory');
+        const historyContainer = document.getElementById('historyContainer');
+
+        // Upload area interactions
+        uploadArea.addEventListener('click', () => fileInput.click());
+        
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('drag-over');
+        });
+
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('drag-over');
+        });
+
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('drag-over');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                handleFileSelect(files[0]);
+            }
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleFileSelect(e.target.files[0]);
+            }
+        });
+
+        function handleFileSelect(file) {
+            const validTypes = ['application/pdf', 'text/plain'];
+            if (!validTypes.includes(file.type)) {
+                showStatus('error', 'Please upload a PDF or TXT file');
+                return;
+            }
+            selectedFile = file;
+            uploadBtn.disabled = false;
+            uploadArea.querySelector('h3').textContent = `Selected: ${file.name}`;
+        }
+
+        // Upload document
+        uploadBtn.addEventListener('click', async () => {
+            if (!selectedFile) return;
+
+            const formData = new FormData();
+            formData.append('file', selectedFile);
+            formData.append('chunk_size', chunkSize.value);
+            formData.append('chunk_overlap', chunkOverlap.value);
+
+            uploadBtn.disabled = true;
+            showStatus('loading', 'Uploading and processing...');
+
+            try {
+                const response = await fetch(`${API_URL}/upload`, {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    documentsLoaded = true;
+                    queryBtn.disabled = false;
+                    showStatus('success', `✓ Document processed! ${data.num_chunks} chunks created`);
+                } else {
+                    showStatus('error', `Error: ${data.detail}`);
+                }
+            } catch (error) {
+                showStatus('error', `Error: ${error.message}`);
+            } finally {
+                uploadBtn.disabled = false;
+            }
+        });
+
+        // Retriever selection
+        retrieverCards.forEach(card => {
+            card.addEventListener('click', () => {
+                retrieverCards.forEach(c => c.classList.remove('selected'));
+                card.classList.add('selected');
+                selectedRetriever = card.dataset.type;
+            });
+        });
+
+        // Toggle advanced parameters
+        toggleAdvanced.addEventListener('click', () => {
+            advancedParams.classList.toggle('show');
+        });
+
+        // Lambda slider
+        lambdaMult.addEventListener('input', (e) => {
+            lambdaValue.textContent = e.target.value;
+        });
+
+        // Memory toggle
+        useMemory.addEventListener('change', (e) => {
+            if (e.target.checked) {
+                sessionInfo.style.display = 'block';
+                if (currentSessionId) {
+                    conversationHistory.style.display = 'block';
+                }
+            } else {
+                sessionInfo.style.display = 'none';
+                conversationHistory.style.display = 'none';
+            }
+        });
+
+        // Clear history button
+        clearHistoryBtn.addEventListener('click', async () => {
+            if (!currentSessionId) return;
+            
+            if (confirm('Clear conversation history for this session?')) {
+                try {
+                    const response = await fetch(`${API_URL}/sessions/${currentSessionId}/clear`, {
+                        method: 'DELETE'
+                    });
+                    
+                    if (response.ok) {
+                        historyContainer.innerHTML = '<p style="color: #666;">No conversation history yet.</p>';
+                        alert('History cleared successfully');
+                    }
+                } catch (error) {
+                    console.error('Error clearing history:', error);
+                }
+            }
+        });
+
+        // New session button
+        newSessionBtn.addEventListener('click', () => {
+            currentSessionId = null;
+            currentSessionIdSpan.textContent = 'None (will create new)';
+            historyContainer.innerHTML = '<p style="color: #666;">No conversation history yet.</p>';
+            conversationHistory.style.display = 'none';
+        });
+
+        // Display conversation history
+        function displayHistory(history) {
+            if (!history || history.length === 0) {
+                historyContainer.innerHTML = '<p style="color: #666;">No conversation history yet.</p>';
+                return;
+            }
+
+            let html = '';
+            for (const msg of history) {
+                const className = msg.role === 'user' ? 'user' : 'assistant';
+                const label = msg.role === 'user' ? 'You' : 'Assistant';
+                html += `
+                    <div class="history-message ${className}">
+                        <strong>${label}:</strong>
+                        <div>${msg.content}</div>
+                    </div>
+                `;
+            }
+            historyContainer.innerHTML = html;
+            
+            // Scroll to bottom
+            historyContainer.scrollTop = historyContainer.scrollHeight;
+        }
+
+        // Query documents
+        queryBtn.addEventListener('click', async () => {
+            const question = queryInput.value.trim();
+            if (!question) {
+                alert('Please enter a question');
+                return;
+            }
+
+            loading.classList.add('active');
+            responseArea.innerHTML = '';
+            queryBtn.disabled = true;
+
+            try {
+                const requestBody = {
+                    question: question,
+                    retriever_type: selectedRetriever,
+                    k: parseInt(document.getElementById('topK').value),
+                    fetch_k: parseInt(document.getElementById('fetchK').value),
+                    lambda_mult: parseFloat(lambdaMult.value),
+                    session_id: currentSessionId,
+                    use_memory: useMemory.checked
+                };
+
+                const response = await fetch(`${API_URL}/query`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(requestBody)
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    // Update session info
+                    if (data.session_id) {
+                        currentSessionId = data.session_id;
+                        currentSessionIdSpan.textContent = currentSessionId.substring(0, 8) + '...';
+                        sessionInfo.style.display = 'block';
+                        
+                        if (useMemory.checked) {
+                            conversationHistory.style.display = 'block';
+                            // Display history
+                            if (data.conversation_history) {
+                                displayHistory(data.conversation_history);
+                            }
+                        }
+                    }
+                    
+                    displayResponse(data);
+                } else {
+                    responseArea.innerHTML = `<div class="response-area"><p style="color: red;">Error: ${data.detail}</p></div>`;
+                }
+            } catch (error) {
+                responseArea.innerHTML = `<div class="response-area"><p style="color: red;">Error: ${error.message}</p></div>`;
+            } finally {
+                loading.classList.remove('active');
+                queryBtn.disabled = false;
+            }
+        });
+
+        function displayResponse(data) {
+            let html = `
+                <div class="response-area">
+                    <h3>Answer</h3>
+                    <div class="answer">${data.answer}</div>
+                    
+                    <h3>Sources</h3>
+                    <div class="sources">
+            `;
+
+            data.sources.forEach((source, index) => {
+                html += `
+                    <div class="source-item">
+                        <strong>Source ${source.index}:</strong>
+                        <p>${source.content}</p>
+                    </div>
+                `;
+            });
+
+            html += `
+                    </div>
+                </div>
+            `;
+
+            responseArea.innerHTML = html;
+        }
+
+        function showStatus(type, message) {
+            if (type === 'loading') {
+                uploadStatus.innerHTML = `<p>${message}</p>`;
+            } else {
+                uploadStatus.innerHTML = `<span class="status-badge ${type}">${message}</span>`;
+            }
+        }
+
+        // Check API status on load
+        async function checkStatus() {
+            try {
+                const response = await fetch(`${API_URL}/status`);
+                const data = await response.json();
+                if (data.documents_loaded) {
+                    documentsLoaded = true;
+                    queryBtn.disabled = false;
+                }
+            } catch (error) {
+                console.log('API not available yet');
+            }
+        }
+
+        checkStatus();
+    </script>
+</body>
+</html>
