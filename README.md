@@ -42,7 +42,7 @@ Before you begin, make sure you have:
 
 **Option A: Using Git**
 ```bash
-git clone <https://github.com/yeschirag/Build-with-AI-GDG>
+git clone https://github.com/yeschirag/Build-with-AI-GDG
 cd build-with-ai
 ```
 
@@ -244,3 +244,13 @@ If you run into any issues:
 3. Verify your API key is correct
 
 ---
+
+## 📧 Contact
+
+If you have any questions or face any errors, feel free to reach out:
+
+**Email:** chirag.k24@iiits.in
+
+---
+
+**Happy Learning! 🎉**
